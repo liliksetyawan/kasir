@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS idempotency_keys;
+DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS sale_lines;
+DROP TABLE IF EXISTS sales;
+DROP TABLE IF EXISTS cash_sessions;
+DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS discount_rules;
+DROP TABLE IF EXISTS tax_rules;
+DROP TABLE IF EXISTS categories;
