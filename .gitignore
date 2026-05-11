@@ -1,0 +1,22 @@
+bin/
+*.exe
+*.test
+*.out
+
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+.env
+.env.local
+
+coverage.out
+coverage.html
+
+*.log
+
+# web
+web/node_modules/
+web/dist/
+web/dev-dist/
