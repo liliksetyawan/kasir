@@ -3,17 +3,16 @@ import { FormEvent, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import { login, selectAuth } from '../features/auth/authSlice';
 
-// LoginPage. Demo creds are surfaced as placeholders to keep the README
-// "make run + click in" flow friction-free.
 export function LoginPage() {
   const dispatch = useAppDispatch();
   const auth = useAppSelector(selectAuth);
-  const [username, setUsername] = useState('cashier');
-  const [password, setPassword] = useState('cashier123');
+  const [email, setEmail] = useState('cashier@example.com');
+  const [password, setPassword] = useState('');
+  const [totpCode, setTOTPCode] = useState('');
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    await dispatch(login({ username, password }));
+    await dispatch(login({ email, password, totp_code: totpCode || undefined }));
   }
 
   return (
@@ -27,11 +26,14 @@ export function LoginPage() {
           </div>
         </div>
 
-        <label className="label" htmlFor="u">Username</label>
-        <input id="u" className="input mb-3" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
+        <label className="label" htmlFor="u">Email</label>
+        <input id="u" className="input mb-3" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
 
         <label className="label" htmlFor="p">Password</label>
-        <input id="p" type="password" className="input mb-4" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input id="p" type="password" className="input mb-3" value={password} onChange={(e) => setPassword(e.target.value)} />
+
+        <label className="label" htmlFor="m">MFA code</label>
+        <input id="m" className="input mb-4" value={totpCode} onChange={(e) => setTOTPCode(e.target.value)} inputMode="numeric" />
 
         {auth.error && <div className="mb-3 text-xs text-red-600">{auth.error}</div>}
 
@@ -39,9 +41,7 @@ export function LoginPage() {
           {auth.loading ? 'Signing in…' : 'Sign in'}
         </button>
 
-        <div className="mt-4 text-center text-xs text-ink-muted">
-          Demo: <span className="font-mono">manager/manager123</span> · <span className="font-mono">cashier/cashier123</span>
-        </div>
+        <div className="mt-4 text-center text-xs text-ink-muted">Use an account from the auth service.</div>
       </form>
     </div>
   );

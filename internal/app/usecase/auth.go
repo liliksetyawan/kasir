@@ -8,10 +8,9 @@ import (
 	"github.com/liliksetyawan/kasir/internal/domain"
 )
 
-// AuthUseCase exchanges username/password for a JWT.
+// AuthUseCase exchanges credentials with the shared auth service.
 type AuthUseCase struct {
-	Users  *auth.UserStore
-	Issuer *auth.Issuer
+	Client *auth.Client
 }
 
 type LoginResult struct {
@@ -20,14 +19,24 @@ type LoginResult struct {
 	User      *domain.User
 }
 
-func (u *AuthUseCase) Login(ctx context.Context, username, password string) (*LoginResult, error) {
-	user, err := u.Users.Authenticate(username, password)
+func (u *AuthUseCase) Login(ctx context.Context, email, password, totpCode string) (*LoginResult, error) {
+	res, err := u.Client.Login(ctx, email, password, totpCode)
 	if err != nil {
 		return nil, err
 	}
-	token, exp, err := u.Issuer.Issue(user)
-	if err != nil {
-		return nil, err
+	if len(res.Claims.Roles) == 0 {
+		res.Claims.Roles = res.User.Roles
 	}
-	return &LoginResult{Token: token, ExpiresAt: exp, User: user}, nil
+	user := &domain.User{
+		ID:       res.User.ID,
+		Username: res.User.Email,
+		Role:     res.Claims.PrimaryRole(),
+	}
+	if user.ID == "" {
+		user.ID = res.Claims.Subject
+	}
+	if user.Username == "" {
+		user.Username = res.Claims.Subject
+	}
+	return &LoginResult{Token: res.AccessToken, ExpiresAt: res.ExpiresAt, User: user}, nil
 }

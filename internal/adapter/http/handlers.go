@@ -24,8 +24,9 @@ type Server struct {
 // --- auth ---
 
 type loginReq struct {
-	Username string `json:"username"`
+	Email    string `json:"email"`
 	Password string `json:"password"`
+	TOTPCode string `json:"totp_code,omitempty"`
 }
 
 type loginResp struct {
@@ -46,7 +47,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad json")
 		return
 	}
-	res, err := s.Auth.Login(r.Context(), req.Username, req.Password)
+	res, err := s.Auth.Login(r.Context(), req.Email, req.Password, req.TOTPCode)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "invalid credentials")
 		return
@@ -60,7 +61,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	c := FromContext(r.Context())
-	writeJSON(w, http.StatusOK, userResp{ID: c.UserID, Username: c.Username, Role: c.Role})
+	writeJSON(w, http.StatusOK, userResp{ID: c.Subject, Username: c.Subject, Role: c.PrimaryRole()})
 }
 
 // --- products ---
@@ -172,7 +173,7 @@ func (s *Server) handleCreateSale(w http.ResponseWriter, r *http.Request) {
 	}
 	uc := usecase.NewSaleRequest{
 		TerminalID:     req.TerminalID,
-		CashierID:      c.UserID,
+		CashierID:      c.Subject,
 		CashSessionID:  req.CashSessionID,
 		IdempotencyKey: r.Header.Get("Idempotency-Key"),
 	}
@@ -219,7 +220,7 @@ func (s *Server) handleListSales(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleRefundSale(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	c := FromContext(r.Context())
-	refund, err := s.Sales.RefundSale(r.Context(), id, c.UserID)
+	refund, err := s.Sales.RefundSale(r.Context(), id, c.Subject)
 	if err != nil {
 		writeErrorFor(w, err)
 		return
@@ -243,7 +244,7 @@ func (s *Server) handleOpenSession(w http.ResponseWriter, r *http.Request) {
 	}
 	sess, err := s.Sessions.Open(r.Context(), usecase.OpenSessionRequest{
 		TerminalID:   req.TerminalID,
-		OpenedBy:     c.UserID,
+		OpenedBy:     c.Subject,
 		OpeningFloat: req.OpeningFloat,
 	})
 	if err != nil {
@@ -364,7 +365,7 @@ func toSaleResp(s *domain.Sale) saleResp {
 	out := saleResp{
 		ID: s.ID, TerminalID: s.TerminalID, CashierID: s.CashierID,
 		CashSessionID: s.CashSessionID, OriginalSaleID: s.OriginalSaleID,
-		Status: s.Status,
+		Status:   s.Status,
 		Subtotal: s.Subtotal, Discount: s.Discount, Tax: s.Tax, Total: s.Total,
 		Paid: s.Paid, Change: s.Change,
 		CreatedAt: s.CreatedAt, CompletedAt: s.CompletedAt,

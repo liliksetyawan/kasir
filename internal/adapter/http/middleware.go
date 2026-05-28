@@ -26,7 +26,7 @@ func FromContext(ctx context.Context) *auth.Claims {
 
 // RequireAuth verifies the Authorization: Bearer token and attaches the
 // claims to the request context.
-func RequireAuth(issuer *auth.Issuer) func(http.Handler) http.Handler {
+func RequireAuth(verifier *auth.Client) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			raw := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -34,7 +34,7 @@ func RequireAuth(issuer *auth.Issuer) func(http.Handler) http.Handler {
 				writeError(w, http.StatusUnauthorized, "missing bearer token")
 				return
 			}
-			claims, err := issuer.Verify(raw)
+			claims, err := verifier.Verify(r.Context(), raw)
 			if err != nil {
 				writeError(w, http.StatusUnauthorized, "invalid token")
 				return
@@ -58,7 +58,14 @@ func RequireRole(roles ...domain.Role) func(http.Handler) http.Handler {
 				writeError(w, http.StatusUnauthorized, "unauthenticated")
 				return
 			}
-			if _, ok := allowed[claims.Role]; !ok {
+			allowedRole := false
+			for role := range allowed {
+				if claims.HasRole(role) {
+					allowedRole = true
+					break
+				}
+			}
+			if !allowedRole {
 				writeError(w, http.StatusForbidden, "forbidden")
 				return
 			}

@@ -25,14 +25,14 @@ var upgrader = websocket.Upgrader{
 // param ?topic=terminal:T-01 (or ?topic=manager) chooses subscription;
 // the token is provided as ?token=... since browsers can't set
 // Authorization headers on WS connects.
-func (h *Hub) Handler(issuer *auth.Issuer) http.HandlerFunc {
+func (h *Hub) Handler(verifier *auth.Client) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := r.URL.Query().Get("token")
 		if token == "" {
 			http.Error(w, "missing token", http.StatusUnauthorized)
 			return
 		}
-		claims, err := issuer.Verify(token)
+		claims, err := verifier.Verify(r.Context(), token)
 		if err != nil {
 			http.Error(w, "invalid token", http.StatusUnauthorized)
 			return
@@ -42,6 +42,10 @@ func (h *Hub) Handler(issuer *auth.Issuer) http.HandlerFunc {
 		if topic == "" {
 			topic = TopicManager
 		}
+		if topic == TopicManager && !claims.HasRole("manager") {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -49,7 +53,7 @@ func (h *Hub) Handler(issuer *auth.Issuer) http.HandlerFunc {
 		}
 
 		c := &client{
-			id:    claims.UserID + ":" + uuid.NewString()[:8],
+			id:    claims.Subject + ":" + uuid.NewString()[:8],
 			topic: topic,
 			send:  make(chan []byte, 32),
 		}

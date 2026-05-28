@@ -14,7 +14,7 @@ import (
 // Mux wires routes onto a fresh chi router. Public routes (login, health)
 // are unauthenticated; everything else is gated by RequireAuth. wsHandler
 // is the upgrade endpoint; nil to disable WS.
-func (s *Server) Mux(issuer *auth.Issuer, corsOrigins []string, wsHandler http.HandlerFunc) http.Handler {
+func (s *Server) Mux(verifier *auth.Client, corsOrigins []string, wsHandler http.HandlerFunc) http.Handler {
 	r := chi.NewRouter()
 	r.Use(chimw.RealIP)
 	r.Use(chimw.RequestID)
@@ -34,7 +34,7 @@ func (s *Server) Mux(issuer *auth.Issuer, corsOrigins []string, wsHandler http.H
 	}
 
 	r.Group(func(r chi.Router) {
-		r.Use(RequireAuth(issuer))
+		r.Use(RequireAuth(verifier))
 
 		r.Get("/auth/me", s.handleMe)
 

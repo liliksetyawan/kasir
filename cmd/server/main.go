@@ -55,9 +55,12 @@ func run(log *slog.Logger) error {
 	sessions := postgres.NewCashSessionRepo(pool)
 	idem := postgres.NewIdempotencyRepo(pool)
 
-	// Auth
-	users := auth.NewDemoStore()
-	issuer := auth.NewIssuer(cfg.JWTSecret, cfg.JWTTTL)
+	// Auth: login is delegated to the shared auth service. Request-time
+	// authorization verifies EdDSA access tokens locally from cached JWKS.
+	authClient, err := auth.NewClient(cfg.AuthBaseURL, cfg.AuthIssuer, cfg.AuthAudience, cfg.AuthJWKSCacheTTL)
+	if err != nil {
+		return err
+	}
 
 	// Engines: default Indonesian config — PPN 11% flat tax. Discount
 	// engine starts empty; manager UI can add rules later. The chosen
@@ -83,14 +86,14 @@ func run(log *slog.Logger) error {
 	}
 	productUC := &usecase.ProductUseCase{Repo: products}
 	sessionUC := &usecase.CashSessionUseCase{Sessions: sessions, Sales: sales}
-	authUC := &usecase.AuthUseCase{Users: users, Issuer: issuer}
+	authUC := &usecase.AuthUseCase{Client: authClient}
 
 	srv := &khttp.Server{
 		Auth: authUC, Sales: saleUC, Products: productUC, Sessions: sessionUC,
 	}
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           srv.Mux(issuer, cfg.CORSOrigins, hub.Handler(issuer)),
+		Handler:           srv.Mux(authClient, cfg.CORSOrigins, hub.Handler(authClient)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

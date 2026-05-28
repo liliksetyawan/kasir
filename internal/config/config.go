@@ -16,8 +16,10 @@ import (
 type Config struct {
 	HTTPAddr string
 
-	JWTSecret string
-	JWTTTL    time.Duration
+	AuthBaseURL      string
+	AuthIssuer       string
+	AuthAudience     []string
+	AuthJWKSCacheTTL time.Duration
 
 	PostgresHost     string
 	PostgresPort     int
@@ -29,7 +31,7 @@ type Config struct {
 
 	CORSOrigins []string
 
-	DefaultTaxRate float64
+	DefaultTaxRate  float64
 	DefaultCurrency string
 }
 
@@ -40,15 +42,18 @@ func Load() (*Config, error) {
 	_ = godotenv.Load() // .env is optional in prod
 
 	cfg := &Config{
-		HTTPAddr:        getenv("HTTP_ADDR", ":8095"),
-		JWTSecret:       os.Getenv("JWT_SECRET"),
-		PostgresHost:    getenv("POSTGRES_HOST", "localhost"),
-		PostgresUser:    getenv("POSTGRES_USER", "kasir"),
+		HTTPAddr:         getenv("HTTP_ADDR", ":8095"),
+		AuthBaseURL:      getenv("AUTH_BASE_URL", "http://localhost:8085"),
+		AuthIssuer:       getenv("AUTH_ISSUER", "auth-service"),
+		PostgresHost:     getenv("POSTGRES_HOST", "localhost"),
+		PostgresUser:     getenv("POSTGRES_USER", "kasir"),
 		PostgresPassword: getenv("POSTGRES_PASSWORD", "kasir"),
-		PostgresDB:      getenv("POSTGRES_DB", "kasir"),
-		RedisAddr:       getenv("REDIS_ADDR", "localhost:6381"),
-		DefaultCurrency: getenv("DEFAULT_CURRENCY", "IDR"),
+		PostgresDB:       getenv("POSTGRES_DB", "kasir"),
+		RedisAddr:        getenv("REDIS_ADDR", "localhost:6381"),
+		DefaultCurrency:  getenv("DEFAULT_CURRENCY", "IDR"),
 	}
+
+	cfg.AuthAudience = splitCSV(getenv("AUTH_AUDIENCE", "kasir,internal-services"))
 
 	port, err := strconv.Atoi(getenv("POSTGRES_PORT", "5434"))
 	if err != nil {
@@ -56,11 +61,11 @@ func Load() (*Config, error) {
 	}
 	cfg.PostgresPort = port
 
-	ttl, err := time.ParseDuration(getenv("JWT_TTL", "24h"))
+	cacheTTL, err := time.ParseDuration(getenv("AUTH_JWKS_CACHE_TTL", "5m"))
 	if err != nil {
-		return nil, fmt.Errorf("JWT_TTL: %w", err)
+		return nil, fmt.Errorf("AUTH_JWKS_CACHE_TTL: %w", err)
 	}
-	cfg.JWTTTL = ttl
+	cfg.AuthJWKSCacheTTL = cacheTTL
 
 	rate, err := strconv.ParseFloat(getenv("DEFAULT_TAX_RATE", "11"), 64)
 	if err != nil {
@@ -75,8 +80,8 @@ func Load() (*Config, error) {
 		}
 	}
 
-	if cfg.JWTSecret == "" {
-		return nil, fmt.Errorf("JWT_SECRET is required")
+	if cfg.AuthBaseURL == "" {
+		return nil, fmt.Errorf("AUTH_BASE_URL is required")
 	}
 	return cfg, nil
 }
@@ -92,4 +97,15 @@ func getenv(key, def string) string {
 		return v
 	}
 	return def
+}
+
+func splitCSV(v string) []string {
+	parts := strings.Split(v, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if s := strings.TrimSpace(p); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }

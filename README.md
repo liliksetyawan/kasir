@@ -20,7 +20,7 @@
 
 ## Stack
 
-- **Go 1.25** + chi + JWT (HS256) + `shopspring/decimal` + pgx v5 + gorilla/websocket
+- **Go 1.25** + chi + shared auth service JWT/JWKS + `shopspring/decimal` + pgx v5 + gorilla/websocket
 - **PostgreSQL 16** — system of record (ACID for money)
 - **React 18** + TypeScript + Vite + Redux Toolkit + Tailwind v3 + Recharts + Dexie
 - **PWA** via `vite-plugin-pwa` (Workbox under the hood)
@@ -29,7 +29,12 @@
 ## Quick start
 
 ```bash
+# Auth service
+cd ../auth
+ALLOW_REGISTER_ROLES=true AUTH_AUDIENCE=kasir,internal-services make run
+
 # Backend
+cd ../kasir
 cp .env.example .env
 docker compose up -d        # postgres :5434, redis :6381
 make run                    # listens on :8095
@@ -39,10 +44,10 @@ cd web && npm install
 npm run dev                 # http://localhost:5173 → proxies /api and /ws to :8095
 ```
 
-Demo credentials are seeded in the in-memory user store:
-
-- `manager / manager123` — full access (CRUD, refund, Z-report)
-- `cashier / cashier123` — register only
+Users are owned by the shared auth service. For local development, register
+accounts in auth with role `manager` for full access (CRUD, refund, Z-report)
+or `cashier` for register-only access, then sign in to kasir with the same
+email/password.
 
 Eight demo products are inserted by the first migration (Es Teh, Kopi Hitam, Nasi Goreng, …).
 
@@ -61,7 +66,7 @@ internal/
 └── adapter/
     ├── tax/               — Rule + Flat / Bracketed / Compound / Zero
     ├── discount/          — Rule + Percentage / Flat / BOGO / MinSpendBonus / Coupon
-    ├── auth/              — JWT issuer + in-memory user store
+    ├── auth/              — auth-service client + local JWKS verifier
     ├── postgres/          — pgx pool + migration runner + ProductRepo / SaleRepo / SessionRepo / IdempotencyRepo
     ├── http/              — chi router + middleware (auth, role, CORS) + handlers
     └── ws/                — hub + per-topic broadcast + sale publisher

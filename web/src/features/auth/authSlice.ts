@@ -26,7 +26,7 @@ interface LoginResp {
   user: User;
 }
 
-export const login = createAsyncThunk<LoginResp, { username: string; password: string }>(
+export const login = createAsyncThunk<LoginResp, { email: string; password: string; totp_code?: string }>(
   'auth/login',
   async (creds) => api<LoginResp>('/auth/login', { method: 'POST', body: creds })
 );
